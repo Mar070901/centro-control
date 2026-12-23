@@ -69,6 +69,40 @@ def informe() -> str:
                       r.content.split("</think>")[-1].strip(),
                       f"Fuentes (ficticias): {fuentes}"])
 
+def atajo(pregunta: str) -> str | None:
+    """Respuestas directas, sin modelo, para las consultas habituales."""
+    p = pregunta.lower()
+    if "protocolo" in p:
+        r = buscar(pregunta, k=1)[0]
+        return f"{r['texto']}\n\nFuente (ficticia): {r['fuente']}"
+    if "incidencia" in p:
+        lista = incidencias_activas()
+        return "\n".join(f"- {i['titulo']}: {i['detalle']}" for i in lista) or "No hay incidencias multiservicio."
+    if "retras" in p:
+        datos = anomalias_actuales()
+        if "aviso" in datos:
+            return datos["aviso"]
+        trenes = [a for a in datos["principales"] if a["tipo"] == "retraso_alto"]
+        return "\n".join(f"- Tren {a['tren']}: {a['min']} min" for a in trenes) or "No hay retrasos altos."
+    return None
+
+def responder(mensajes: list[dict]) -> str:
+    if directa := atajo(mensajes[-1]["content"]):
+        return directa
+    agente = create_agent(
+        ChatOllama(model=os.getenv("MODELO", "qwen3:1.7b"), temperature=0, reasoning=False),
+        tools=[anomalias_actuales, incidencias_activas, consultar_protocolo],
+        system_prompt=REGLAS,
+    )
+    r = agente.invoke({"messages": mensajes}, {"recursion_limit": 12})
+    nuevos = r["messages"][len(mensajes):]
+    usadas = [m.name for m in nuevos if m.type == "tool"]
+    if not usadas:
+        return ("No he consultado datos, así que no respondo. "
+                "Pregunta por retrasos, incidencias o protocolos.")
+    texto = nuevos[-1].content.split("</think>")[-1].strip()
+    return f"{texto}\n\nHerramientas: {', '.join(usadas)}"
+
 def main() -> None:
     if len(sys.argv) == 1:
         print(informe())
