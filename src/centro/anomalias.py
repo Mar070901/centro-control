@@ -1,4 +1,5 @@
 """Reglas deterministas. El agente las explica, no las decide."""
+import json
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -42,6 +43,21 @@ def detectar(posiciones: list[dict], ahora: datetime) -> list[dict]:
                               "trenes": sorted(trenes)})
     return anomalias
 
+def _afectados(valor) -> set:
+    """Estaciones, líneas o viajes distintos de una incidencia."""
+    if isinstance(valor, str):
+        valor = json.loads(valor)
+    claves = set()
+    for item in valor:
+        d = json.loads(item) if isinstance(item, str) else item
+        if d.get("stop_id"):
+            claves.add(("parada", d["stop_id"][-5:]))
+        if d.get("route_id"):
+            claves.add(("linea", d["route_id"]))
+        if d.get("trip"):
+            claves.add(("viaje", str(d["trip"])))
+    return claves
+
 
 def incidencias_multiservicio(alertas: list[dict]) -> list[dict]:
-    return [a for a in alertas if len(a["afectados"]) >= AFECTADOS_MIN]
+    return [a for a in alertas if len(_afectados(a["afectados"])) >= AFECTADOS_MIN]

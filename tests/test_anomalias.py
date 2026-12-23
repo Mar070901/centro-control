@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from centro.anomalias import detectar
+from centro.anomalias import detectar, incidencias_multiservicio
 from centro.incidencias import limpiar_alertas
 
 AHORA = datetime.fromisoformat("2026-12-21T10:15:00+00:00")
@@ -33,3 +33,6 @@ def test_limpia_alertas():
         "informed_entity": [{"route_id": "C1"}, {"route_id": "C1"}]}}]}
     [a] = limpiar_alertas(feed)
     assert a["titulo"] == "Corte" and len(a["afectados"]) == 1
+def test_misma_estacion_cuenta_una_vez():
+    a = {"afectados": '["{\\"stop_id\\": \\"007161200\\"}", "{\\"stop_id\\": \\"61200\\"}"]'}
+    assert incidencias_multiservicio([a]) == []
