@@ -5,6 +5,7 @@ import streamlit as st
 
 from centro.agente import _filas, anomalias_actuales, informe, responder
 from centro.anomalias import incidencias_multiservicio
+from centro.monitorizacion import medir
 
 st.set_page_config(page_title="Centro de control ferroviario", layout="wide")
 st.title("Centro de control ferroviario")
@@ -42,7 +43,7 @@ st.dataframe(pd.DataFrame(todas, columns=["titulo", "detalle"]), hide_index=True
 
 if st.button("Generar informe de urgencias"):
     with st.spinner("El modelo local puede tardar un minuto..."):
-        st.text(informe())
+        st.text(medir("informe", informe))
 st.subheader("Consulta")
 historial = st.session_state.setdefault("chat", [])
 for m in historial:
@@ -52,6 +53,6 @@ if pregunta := st.chat_input("Pregunta sobre la red"):
     historial.append({"role": "user", "content": pregunta})
     st.chat_message("user").write(pregunta)
     with st.spinner("Pensando..."):
-        respuesta = responder(historial[-5:])
+        respuesta = medir("chat", responder, historial[-5:])
     historial.append({"role": "assistant", "content": respuesta})
     st.chat_message("assistant").write(respuesta)

@@ -52,23 +52,25 @@ def informe() -> str:
     nombres = {"retraso_alto": "Retraso alto", "salto_retraso": "Salto de retraso",
                "propagacion": "Propagación"}
     protocolos = [buscar(nombres[t], k=1)[0] for t in datos["total_por_tipo"] if t in nombres]
-    modelo = ChatOllama(model=os.getenv("MODELO", "qwen3:1.7b"), temperature=0,
-                        reasoning=False, num_predict=600)
-    r = modelo.invoke([
-        ("system", "Resume en español, en 5 líneas, qué es lo más urgente y qué hacer. "
-                   "Usa solo los datos dados. Propones, no ejecutas."),
-        ("user", f"Datos: {datos}\nProtocolos: {protocolos} /no_think"),
-    ])
-    fuentes = ", ".join(sorted({p["fuente"] for p in protocolos}))
+
     props = [a for a in datos["principales"] if a["tipo"] == "propagacion"][:3]
     trenes = [a for a in datos["principales"] if a["tipo"] != "propagacion"][:3]
-    lineas = [f"- Propagación en {a['parada']}: {len(a['trenes'])} trenes" for a in props]
+    lineas = ["Totales: " + ", ".join(f"{t}: {n}" for t, n in datos["total_por_tipo"].items())]
+    if trenes:
+        lineas.append(f"Mayor retraso: tren {trenes[0]['tren']} ({trenes[0]['min']} min)")
+    lineas += [f"- Propagación en {a['parada']}: {len(a['trenes'])} trenes" for a in props]
     lineas += [f"- Tren {a['tren']}: {a['tipo']} ({a['min']} min)" for a in trenes]
-    totales = ", ".join(f"{t}: {n}" for t, n in datos["total_por_tipo"].items())
-    return "\n".join([f"Totales: {totales}", *lineas, "",
-                      r.content.split("</think>")[-1].strip(),
-                      f"Fuentes (ficticias): {fuentes}"])
 
+    modelo = ChatOllama(model=os.getenv("MODELO", "qwen2.5:3b"), temperature=0,
+                        reasoning=False, num_predict=300)
+    r = modelo.invoke([
+        ("system", "Resume en español, en 3 frases, las acciones de estos protocolos. "
+                   "No menciones trenes, estaciones ni cifras concretas. Propones, no ejecutas."),
+        ("user", "\n".join(p["texto"] for p in protocolos)),
+    ])
+    fuentes = ", ".join(sorted({p["fuente"] for p in protocolos}))
+    return "\n".join([*lineas, "", "Acciones propuestas:", r.content.strip(),
+                      f"Fuentes (ficticias): {fuentes}"])
 def atajo(pregunta: str) -> str | None:
     """Respuestas directas, sin modelo, para las consultas habituales."""
     p = pregunta.lower()
