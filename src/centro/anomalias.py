@@ -1,5 +1,6 @@
 """Reglas deterministas. El agente las explica, no las decide."""
 import json
+import re
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -10,6 +11,8 @@ PROPAGACION_MIN = 10             # retraso mínimo para contar
 PROPAGACION_TRENES = 3           # con la misma próxima parada
 AFECTADOS_MIN = 2                # servicios por incidencia
 RETRASO_DUDOSO = 180             # min: a verificar
+
+LINEA = re.compile(r"\b(?:C-?\d{1,2}[ab]?|R\d{1,2}|RG1|RT\d)\b", re.IGNORECASE)
 
 
 def _fecha(ts: str) -> datetime:
@@ -64,4 +67,9 @@ def _afectados(valor) -> set:
 
 
 def incidencias_multiservicio(alertas: list[dict]) -> list[dict]:
-    return [a for a in alertas if len(_afectados(a["afectados"])) >= AFECTADOS_MIN]
+    resultado = []
+    for a in alertas:
+        lineas = {l.upper().replace("-", "") for l in LINEA.findall(a.get("detalle") or "")}
+        if len(lineas) >= AFECTADOS_MIN or len(_afectados(a["afectados"])) >= AFECTADOS_MIN:
+            resultado.append(a)
+    return resultado

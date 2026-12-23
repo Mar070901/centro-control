@@ -17,8 +17,9 @@ ultimas = recientes.sort_values("fecha").drop_duplicates("id", keep="last")
 c1, c2, c3 = st.columns(3)
 c1.metric("Trenes (15 min)", len(ultimas))
 c2.metric("Con retraso ≥ 15 min", int((ultimas["retraso_min"] >= 15).sum()))
-incidencias = incidencias_multiservicio(_filas("incidencias"))
-c3.metric("Incidencias multiservicio", len(incidencias))
+todas = _filas("incidencias")
+multi = incidencias_multiservicio(todas)
+c3.metric("Incidencias activas", len(todas))
 
 if ultimas.empty:
     st.warning("Sin datos recientes: arranca la ingesta.")
@@ -36,7 +37,8 @@ else:
     st.dataframe(pd.DataFrame(datos["principales"]), hide_index=True)
 
 st.subheader("Incidencias")
-st.dataframe(pd.DataFrame(incidencias, columns=["titulo", "detalle"]), hide_index=True)
+st.caption(f"{len(multi)} afectan a varios servicios")
+st.dataframe(pd.DataFrame(todas, columns=["titulo", "detalle"]), hide_index=True)
 
 if st.button("Generar informe de urgencias"):
     with st.spinner("El modelo local puede tardar un minuto..."):

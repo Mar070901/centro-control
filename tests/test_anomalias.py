@@ -39,3 +39,7 @@ def test_misma_estacion_cuenta_una_vez():
 
 def test_retraso_enorme_es_dato_sospechoso():
     assert tipos([pos("a", 227)]) == ["dato_sospechoso"]
+
+def test_varias_lineas_en_el_texto():
+    a = {"afectados": [], "detalle": "Ascensor fuera de servicio. LINEAS C8 Y C10"}
+    assert incidencias_multiservicio([a]) == [a]
