@@ -2,7 +2,7 @@ import streamlit as st
 
 paginas = [
     st.Page(
-        "ui.py",
+        "panel_de_control.py",
         title="Panel de control",
         icon="🚆",
         url_path="panel",

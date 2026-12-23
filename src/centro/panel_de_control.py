@@ -78,6 +78,13 @@ st.markdown(
         border-radius: 14px;
         background: #fff;
         padding: .8rem 1rem;
+        margin-bottom: .7rem;
+    }
+    [data-testid="stChatMessage"] p { line-height: 1.55; }
+    [data-testid="stChatInput"] {
+        border: 1px solid #d5e0e6;
+        border-radius: 14px;
+        background: #fff;
     }
     @media (max-width: 760px) {
         .block-container { padding: 1.25rem 1rem 2rem; }
@@ -121,8 +128,13 @@ c3.metric("Alertas", total_anomalias)
 c4.metric("Incidencias", len(todas))
 c4.caption(f"{len(multi)} multiservicio")
 
-panel, alertas, consulta = st.tabs(
-    ["🗺️  Estado de la red", "⚠️  Alertas e incidencias", "💬  Asistente"]
+panel, alertas, informe_tab, consulta = st.tabs(
+    [
+        "🗺️  Estado de la red",
+        "⚠️  Alertas e incidencias",
+        "📄  Informe de urgencias",
+        "💬  Asistente",
+    ]
 )
 
 with panel:
@@ -149,7 +161,26 @@ with panel:
         if "aviso" in datos:
             st.info(datos["aviso"])
         else:
-            st.write(dict(datos["total_por_tipo"]))
+            nombres_alertas = {
+                "retraso_alto": "Retraso alto",
+                "salto_retraso": "Aumento del retraso",
+                "propagacion": "Propagación",
+                "dato_sospechoso": "Dato sospechoso",
+            }
+            resumen_alertas = [
+                {
+                    "Tipo de alerta": nombres_alertas.get(
+                        tipo, tipo.replace("_", " ").capitalize()
+                    ),
+                    "Cantidad": cantidad,
+                }
+                for tipo, cantidad in datos["total_por_tipo"].items()
+            ]
+            st.dataframe(
+                pd.DataFrame(resumen_alertas),
+                hide_index=True,
+                width="stretch",
+            )
             st.dataframe(
                 pd.DataFrame(datos["principales"]),
                 hide_index=True,
@@ -177,25 +208,54 @@ with alertas:
     else:
         st.success("No hay incidencias activas registradas.")
 
-with consulta:
-    st.subheader("Consulta ferroviaria")
+with informe_tab:
+    st.subheader("Informe de urgencias")
     st.caption(
-        "Pregunta por el estado de la red, un tren, una estación, retrasos, "
-        "incidencias o protocolos."
+        "Genera un resumen de las anomalías recientes y los protocolos relacionados. "
+        "El informe es orientativo y no ejecuta acciones."
     )
-    if st.button("Generar informe de urgencias", type="secondary"):
-        with st.spinner("El modelo local puede tardar un minuto..."):
-            st.markdown(medir("informe", informe))
+    if st.button(
+        "Generar informe",
+        type="primary",
+        width="stretch",
+        key="generar_informe_urgencias",
+    ):
+        with st.spinner("Analizando alertas y consultando protocolos locales..."):
+            st.session_state["informe_urgencias"] = medir("informe", informe)
 
-    st.divider()
+    if informe_actual := st.session_state.get("informe_urgencias"):
+        st.markdown("#### Resultado")
+        with st.container(border=True):
+            st.markdown(informe_actual)
+
+with consulta:
+    st.subheader("Asistente ferroviario")
+    st.caption(
+        "Consulta datos recientes de trenes, estaciones, retrasos, incidencias "
+        "y protocolos."
+    )
     historial = st.session_state.setdefault("chat", [])
-    for m in historial:
-        st.chat_message(m["role"]).write(m["content"])
+    with st.container(height=460, border=True):
+        if not historial:
+            with st.chat_message("assistant", avatar="🚆"):
+                st.markdown("**Centro de control**")
+                st.write(
+                    "Hola. Puedo ayudarte a revisar el estado de la red y explicar "
+                    "las alertas usando los datos y protocolos disponibles."
+                )
+            st.caption(
+                "Prueba: «¿Cuántos trenes hay?», «¿Cómo va el tren 15052?» "
+                "o «¿Qué pasa en Barcelona - Sants?»."
+            )
+        else:
+            for mensaje in historial:
+                avatar = "🚆" if mensaje["role"] == "assistant" else "👤"
+                with st.chat_message(mensaje["role"], avatar=avatar):
+                    st.markdown(mensaje["content"])
 
     if pregunta := st.chat_input("Escribe tu consulta sobre la red"):
         historial.append({"role": "user", "content": pregunta})
-        st.chat_message("user").write(pregunta)
         with st.spinner("Consultando datos y protocolos..."):
             respuesta = medir("chat", responder, historial[-5:])
         historial.append({"role": "assistant", "content": respuesta})
-        st.chat_message("assistant").write(respuesta)
+        st.rerun()
