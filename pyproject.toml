@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "centro-control"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["httpx", "langchain", "langchain-ollama", "langchain-chroma"]
+dependencies = ["httpx", "langchain", "langchain-ollama", "langchain-chroma", "pandas", "streamlit"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
