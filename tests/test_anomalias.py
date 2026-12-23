@@ -1,0 +1,35 @@
+from datetime import datetime
+
+from centro.anomalias import detectar
+from centro.incidencias import limpiar_alertas
+
+AHORA = datetime.fromisoformat("2026-12-21T10:15:00+00:00")
+
+
+def pos(tren, retraso, minuto=14, parada="Zaragoza"):
+    return {"id": tren, "retraso_min": retraso, "proxima": parada,
+            "ts": f"2026-12-21T10:{minuto:02d}:00Z"}
+
+
+def tipos(filas):
+    return sorted(a["tipo"] for a in detectar(filas, AHORA))
+
+
+def test_salto_y_retraso_alto():
+    assert tipos([pos("a", 5, 2), pos("a", 20)]) == ["retraso_alto", "salto_retraso"]
+
+
+def test_propagacion():
+    assert tipos([pos(t, 12) for t in "abc"]) == ["propagacion"]
+
+
+def test_ignora_sin_dato_y_antiguos():
+    assert tipos([pos("a", None), {**pos("b", 60), "ts": "2026-12-21T08:00:00Z"}]) == []
+
+
+def test_limpia_alertas():
+    feed = {"entity": [{"id": "1", "alert": {
+        "header_text": {"translation": [{"text": " Corte ", "language": "es"}]},
+        "informed_entity": [{"route_id": "C1"}, {"route_id": "C1"}]}}]}
+    [a] = limpiar_alertas(feed)
+    assert a["titulo"] == "Corte" and len(a["afectados"]) == 1
