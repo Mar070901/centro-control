@@ -7,6 +7,12 @@ pytest
 python -m centro.ingesta
 ```
 
+Interfaz web:
+
+```bash
+streamlit run src/centro/app.py
+```
+
 Datos: Renfe y ADIF, vía [RadarDeTrenes](https://radardetrenes.com).
 
 Incidencias (en otra terminal): `python -m centro.incidencias`
