@@ -36,3 +36,6 @@ def test_limpia_alertas():
 def test_misma_estacion_cuenta_una_vez():
     a = {"afectados": '["{\\"stop_id\\": \\"007161200\\"}", "{\\"stop_id\\": \\"61200\\"}"]'}
     assert incidencias_multiservicio([a]) == []
+
+def test_retraso_enorme_es_dato_sospechoso():
+    assert tipos([pos("a", 227)]) == ["dato_sospechoso"]

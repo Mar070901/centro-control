@@ -9,6 +9,7 @@ VENTANA = timedelta(minutes=15)
 PROPAGACION_MIN = 10             # retraso mínimo para contar
 PROPAGACION_TRENES = 3           # con la misma próxima parada
 AFECTADOS_MIN = 2                # servicios por incidencia
+RETRASO_DUDOSO = 180             # min: a verificar
 
 
 def _fecha(ts: str) -> datetime:
@@ -29,6 +30,9 @@ def detectar(posiciones: list[dict], ahora: datetime) -> list[dict]:
         filas.sort(key=lambda p: _fecha(p["ts"]))
         actual = filas[-1]
         retraso = actual["retraso_min"]
+        if retraso >= RETRASO_DUDOSO:
+            anomalias.append({"tipo": "dato_sospechoso", "tren": tren_id, "min": retraso})
+            continue
         if retraso >= RETRASO_ALTO:
             anomalias.append({"tipo": "retraso_alto", "tren": tren_id, "min": retraso})
         salto = retraso - min(p["retraso_min"] for p in filas)

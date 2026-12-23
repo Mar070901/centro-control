@@ -32,7 +32,7 @@ def anomalias_actuales() -> dict:
     if not todas:
         return {"aviso": "Sin anomalías o sin datos recientes."}
     return {"total_por_tipo": Counter(a["tipo"] for a in todas),
-            "principales": sorted(todas, key=lambda a: a.get("min", 0), reverse=True)[:10]}
+        "principales": sorted([a for a in todas if a["tipo"] != "dato_sospechoso"], key=lambda a: (a["tipo"] == "propagacion",a.get("min", 0)), reverse=True)[:10]}
 
 
 def incidencias_activas() -> list[dict]:
@@ -51,7 +51,7 @@ def informe() -> str:
         return datos["aviso"]
     nombres = {"retraso_alto": "Retraso alto", "salto_retraso": "Salto de retraso",
                "propagacion": "Propagación"}
-    protocolos = [buscar(nombres[t], k=1)[0] for t in datos["total_por_tipo"]]
+    protocolos = [buscar(nombres[t], k=1)[0] for t in datos["total_por_tipo"] if t in nombres]
     modelo = ChatOllama(model=os.getenv("MODELO", "qwen3:1.7b"), temperature=0,
                         reasoning=False, num_predict=600)
     r = modelo.invoke([
@@ -60,11 +60,21 @@ def informe() -> str:
         ("user", f"Datos: {datos}\nProtocolos: {protocolos} /no_think"),
     ])
     fuentes = ", ".join(sorted({p["fuente"] for p in protocolos}))
-    return f"{r.content.split('</think>')[-1].strip()}\nFuentes (ficticias): {fuentes}"
+    props = [a for a in datos["principales"] if a["tipo"] == "propagacion"][:3]
+    trenes = [a for a in datos["principales"] if a["tipo"] != "propagacion"][:3]
+    lineas = [f"- Propagación en {a['parada']}: {len(a['trenes'])} trenes" for a in props]
+    lineas += [f"- Tren {a['tren']}: {a['tipo']} ({a['min']} min)" for a in trenes]
+    totales = ", ".join(f"{t}: {n}" for t, n in datos["total_por_tipo"].items())
+    return "\n".join([f"Totales: {totales}", *lineas, "",
+                      r.content.split("</think>")[-1].strip(),
+                      f"Fuentes (ficticias): {fuentes}"])
 
 def main() -> None:
+    if len(sys.argv) == 1:
+        print(informe())
+        return
     agente = create_agent(
-        ChatOllama(model=os.getenv("MODELO", "qwen3:4b"), temperature=0, reasoning=False),
+        ChatOllama(model=os.getenv("MODELO", "qwen3:1.7b"), temperature=0, reasoning=False),
         tools=[anomalias_actuales, incidencias_activas, consultar_protocolo],
         system_prompt=REGLAS,
     )
@@ -80,7 +90,7 @@ def main() -> None:
             llamadas = [t["name"] for t in getattr(m, "tool_calls", [])]
             texto = m.content[:1500]
             if nodo == "model" and not llamadas and not consulto:
-                texto = "SIN HERRAMIENTAS (descartada): " + m.content[:500]
+                texto = "Respuesta descartada: no se consultaron datos."
             print(f"[{seg}s] {nodo}", llamadas or texto, flush=True)
 
 
